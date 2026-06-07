@@ -1,0 +1,38 @@
+{
+  "name": "debtflow",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "npm@10.9.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "web"
+  ],
+  "scripts": {
+    "build": "turbo build",
+    "dev": "turbo dev --concurrency 12",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "clean": "turbo clean",
+    "clean:full": "node scripts/clean.js",
+    "db:generate": "npm exec -w @debtflow/database -- prisma generate",
+    "db:migrate": "npm exec -w @debtflow/database -- prisma migrate dev",
+    "db:push": "npm exec -w @debtflow/database -- prisma db push",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "dev:gateway": "npm run dev -w @debtflow/api-gateway",
+    "dev:auth": "npm run dev -w @debtflow/auth-service",
+    "dev:company": "npm run dev -w @debtflow/company-service",
+    "dev:import": "npm run dev -w @debtflow/import-service",
+    "dev:billing": "npm run dev -w @debtflow/billing-service",
+    "dev:ai": "npm run dev -w @debtflow/ai-negotiation-service",
+    "dev:report": "npm run dev -w @debtflow/report-service",
+    "dev:web": "npm run dev -w debtflow-web"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

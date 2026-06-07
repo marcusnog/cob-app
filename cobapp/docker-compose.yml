@@ -1,0 +1,77 @@
+version: "3.9"
+
+# Apps Nest não estão neste compose. Para um futuro docker-compose.apps.yml, use
+# depends_on com condition: service_healthy em postgres/redis conforme o plano.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: debtflow-postgres
+    command: postgres -c max_connections=100 -c shared_buffers=256MB
+    environment:
+      POSTGRES_USER: debtflow
+      POSTGRES_PASSWORD: debtflow_secret
+      POSTGRES_DB: debtflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U debtflow -d debtflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: debtflow-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: debtflow-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: debtflow
+      RABBITMQ_DEFAULT_PASS: debtflow_secret
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: debtflow-minio
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: debtflow
+      MINIO_ROOT_PASSWORD: debtflow_secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  minio_data:

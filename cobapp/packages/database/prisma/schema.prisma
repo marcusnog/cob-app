@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Platform schema - shared across all tenants
+model Company {
+  id         String   @id @default(uuid())
+  name       String
+  cnpj       String   @unique
+  plan       String   @default("STARTER")
+  schemaName String   @unique @map("schema_name")
+  settings   Json     @default("{}")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  wallets  Wallet[]
+  tenants  TenantUser[]
+
+  @@map("companies")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenants TenantUser[]
+
+  @@map("users")
+}
+
+model TenantUser {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  companyId String   @map("company_id")
+  role      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@map("tenant_users")
+}
+
+// Tenant-scoped - all have companyId for isolation
+model Wallet {
+  id          String   @id @default(uuid())
+  companyId   String   @map("company_id")
+  name        String
+  description String?  @db.Text
+  aiConfig    Json     @default("{}") @map("ai_config")
+  billingRule Json     @default("{}") @map("billing_rule")
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  debtors  Debtor[]
+
+  @@index([companyId])
+  @@map("wallets")
+}
+
+model Debtor {
+  id           String   @id @default(uuid())
+  walletId     String   @map("wallet_id")
+  companyId    String   @map("company_id")
+  cpfCnpj      String   @map("cpf_cnpj")
+  name         String
+  email        String?
+  phone        String?
+  address      Json?
+  status       String   @default("ACTIVE")
+  aiContext    String?  @db.Text @map("ai_context")
+  customFields Json     @default("{}") @map("custom_fields")
+  tags         String[] @default([])
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  debts  Debt[]
+
+  @@unique([walletId, cpfCnpj])
+  @@index([companyId])
+  @@index([status])
+  @@index([cpfCnpj])
+  @@map("debtors")
+}
+
+model Debt {
+  id             String   @id @default(uuid())
+  debtorId       String   @map("debtor_id")
+  originalAmount Decimal  @map("original_amount") @db.Decimal(15, 2)
+  currentAmount  Decimal  @map("current_amount") @db.Decimal(15, 2)
+  dueDate        DateTime @map("due_date") @db.Date
+  contractNumber String?  @map("contract_number")
+  product        String?
+  status         String   @default("OVERDUE")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  debtor Debtor @relation(fields: [debtorId], references: [id], onDelete: Cascade)
+
+  @@index([debtorId])
+  @@index([dueDate])
+  @@index([status])
+  @@map("debts")
+}
